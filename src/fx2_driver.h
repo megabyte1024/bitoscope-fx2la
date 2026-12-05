@@ -31,7 +31,7 @@
 
 namespace fx2la {
 
-inline constexpr std::string_view kDriverVersion = "0.4.0";
+inline constexpr std::string_view kDriverVersion = "0.5.0";
 inline constexpr std::string_view kDriverDisplayName = "FX2 logic analyzers";
 
 std::vector<bitoscope::plugin::UsbId> fx2UsbIds();
