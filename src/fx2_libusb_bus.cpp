@@ -33,6 +33,7 @@
 #include <utility>
 #include <vector>
 
+#include "bitoscope_driver_usb_cpp.h"
 #include "ezusb.h"
 #include "fx2_protocol.h"
 
@@ -40,10 +41,16 @@ namespace fx2la {
 
 namespace {
 
+namespace plugin = bitoscope::plugin;
+
 constexpr unsigned int kControlTimeoutMs = 100;
 constexpr uint8_t kVendorOut = 0x40;
-constexpr size_t kStringBytes = 64;
 constexpr size_t kMaxPorts = 8;
+#if defined(__APPLE__)
+constexpr bool kLibusbCanDetachKernelDriver = false;
+#else
+constexpr bool kLibusbCanDetachKernelDriver = true;
+#endif
 
 BusError errorOf(std::string_view what, int code) {
   BusProblem problem = BusProblem::other;
@@ -99,40 +106,23 @@ class LibusbBus final : public Fx2Bus {
     if (initResult_ == 0) libusb_exit(context_);
   }
 
-  std::expected<UsbStrings, BusError> readStrings(const Fx2UsbPlace& place) override {
-    std::lock_guard lock(mutex_);
-    auto handle = openAt(place);
-    if (!handle) return std::unexpected(handle.error());
-    libusb_device_descriptor descriptor{};
-    if (const int code = libusb_get_device_descriptor(libusb_get_device(handle->get()), &descriptor); code != 0) {
-      return std::unexpected(errorOf("USB device descriptor", code));
-    }
-    UsbStrings strings;
-    if (auto manufacturer = stringOf(*handle, descriptor.iManufacturer, "manufacturer string"); manufacturer) {
-      strings.manufacturer = std::move(*manufacturer);
-    } else {
-      return std::unexpected(manufacturer.error());
-    }
-    if (auto product = stringOf(*handle, descriptor.iProduct, "product string"); product) {
-      strings.product = std::move(*product);
-    } else {
-      return std::unexpected(product.error());
-    }
-    return strings;
+  std::expected<UsbStrings, plugin::DeviceFailure> readStrings(const Fx2UsbPlace& place) override {
+    plugin::FoundDevice device;
+    device.location = plugin::toLocation(plugin::UsbLocation{place.vendorId, place.productId, kInterfaceNumber, place.bus,
+                                                             place.address, place.ports});
+    auto names = plugin::usbNamesOf(device);
+    if (!names) return std::unexpected(std::move(names.error()));
+    return UsbStrings{std::move(names->manufacturer), std::move(names->product)};
   }
 
   std::expected<void, BusError> uploadFirmware(const Fx2UsbPlace& place, std::span<const uint8_t> firmware) override {
-    std::lock_guard lock(mutex_);
     auto handle = openAt(place);
     if (!handle) return std::unexpected(handle.error());
-    // WHY: libusb's Darwin backend reports an active kernel driver and then always fails to detach it.
-#if !defined(__APPLE__)
-    if (libusb_kernel_driver_active(handle->get(), kInterfaceNumber) == 1) {
+    if (kLibusbCanDetachKernelDriver && libusb_kernel_driver_active(handle->get(), kInterfaceNumber) == 1) {
       if (const int code = libusb_detach_kernel_driver(handle->get(), kInterfaceNumber); code < 0) {
         return std::unexpected(errorOf("detaching kernel driver", code));
       }
     }
-#endif
     if (const int code = libusb_set_configuration(handle->get(), kConfigurationNumber); code < 0) {
       return std::unexpected(errorOf("setting USB configuration", code));
     }
@@ -146,6 +136,7 @@ class LibusbBus final : public Fx2Bus {
  private:
   std::expected<OpenedHandle, BusError> openAt(const Fx2UsbPlace& place) {
     if (initResult_ != 0) return std::unexpected(errorOf("libusb initialisation", initResult_));
+    std::unique_lock oneListingAtATime(mutex_);
     libusb_device** list = nullptr;
     const ssize_t count = libusb_get_device_list(context_, &list);
     if (count < 0) return std::unexpected(errorOf("listing USB devices", static_cast<int>(count)));
@@ -164,6 +155,7 @@ class LibusbBus final : public Fx2Bus {
     int code = LIBUSB_ERROR_NO_DEVICE;
     if (chosen != nullptr) code = libusb_open(chosen, &handle);
     libusb_free_device_list(list, 1);
+    oneListingAtATime.unlock();
     if (code != 0) return std::unexpected(errorOf("opening USB device", code));
     OpenedHandle opened(handle);
     libusb_device_descriptor descriptor{};
@@ -174,14 +166,6 @@ class LibusbBus final : public Fx2Bus {
       return std::unexpected(BusError{BusProblem::gone, std::format("USB device at this place is {:04x}:{:04x}, not {:04x}:{:04x}", descriptor.idVendor, descriptor.idProduct, place.vendorId, place.productId)});
     }
     return opened;
-  }
-
-  static std::expected<std::string, BusError> stringOf(const OpenedHandle& handle, uint8_t index, std::string_view what) {
-    if (index == 0) return std::string();
-    std::array<unsigned char, kStringBytes> text{};
-    const int length = libusb_get_string_descriptor_ascii(handle.get(), index, text.data(), static_cast<int>(text.size()));
-    if (length < 0) return std::unexpected(errorOf(what, length));
-    return std::string(reinterpret_cast<const char*>(text.data()), static_cast<size_t>(length));
   }
 
   std::mutex mutex_;

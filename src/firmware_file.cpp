@@ -31,11 +31,15 @@
 #endif
 
 #include "ezusb.h"
-#include "number_text.h"
+#include "numbers_as_text.h"
+#include "path_text.h"
 
 namespace fs = std::filesystem;
 
 namespace fx2la {
+
+using bitoscope::display_text::pathText;
+using bitoscope::display_text::withThousands;
 
 namespace {
 
@@ -120,13 +124,13 @@ std::expected<std::vector<uint8_t>, std::string> loadFirmware(std::string_view f
     std::error_code error;
     if (!fs::is_regular_file(path, error)) continue;
     std::ifstream in(path, std::ios::binary);
-    if (!in.is_open()) return std::unexpected(std::format("firmware file {} could not be read", path.string()));
+    if (!in.is_open()) return std::unexpected(std::format("firmware file {} could not be read", pathText(path)));
     std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (in.bad()) return std::unexpected(std::format("firmware file {} could not be read", path.string()));
-    if (bytes.empty()) return std::unexpected(std::format("firmware file {} is empty", path.string()));
+    if (in.bad()) return std::unexpected(std::format("firmware file {} could not be read", pathText(path)));
+    if (bytes.empty()) return std::unexpected(std::format("firmware file {} is empty", pathText(path)));
     if (bytes.size() > kEzusbMaxFirmwareBytes) {
-      return std::unexpected(std::format("firmware file {} has {} bytes: EZ-USB takes at most {}", path.string(),
-                                         groupedNumber(bytes.size()), groupedNumber(kEzusbMaxFirmwareBytes)));
+      return std::unexpected(std::format("firmware file {} has {} bytes: EZ-USB takes at most {}", pathText(path),
+                                         withThousands(bytes.size()), withThousands(kEzusbMaxFirmwareBytes)));
     }
     return bytes;
   }
@@ -135,7 +139,7 @@ std::expected<std::vector<uint8_t>, std::string> loadFirmware(std::string_view f
     return std::unexpected(std::format("firmware file '{}' not found: no folder to look in; {}", fileName, remedy));
   }
   std::string where;
-  for (const fs::path& folder : folders) where += (where.empty() ? "" : ", ") + folder.string();
+  for (const fs::path& folder : folders) where += (where.empty() ? "" : ", ") + pathText(folder);
   return std::unexpected(std::format("firmware file '{}' not found in: {}; {}", fileName, where, remedy));
 }
 

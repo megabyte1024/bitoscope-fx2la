@@ -25,9 +25,11 @@
 #include <array>
 #include <format>
 
-#include "number_text.h"
+#include "numbers_as_text.h"
 
 namespace fx2la {
+
+using bitoscope::display_text::withThousands;
 
 namespace {
 
@@ -49,7 +51,8 @@ std::span<const uint64_t> sampleRatesHz() { return kRatesHz; }
 std::expected<StartCommand, std::string> encodeStart(uint64_t rateHz, bool wide) {
   if (rateHz == 0) return std::unexpected("sample rate 0 Hz is not possible");
   if (wide && rateHz > kMaxWideRateHz) {
-    return std::unexpected(std::format("16-bit samples cannot be taken above 12 MHz, rate is {} Hz", groupedNumber(rateHz)));
+    return std::unexpected(std::format("16-bit samples cannot be taken above 12 MHz, rate is {} Hz",
+                                       withThousands(rateHz)));
   }
   struct Clock {
     uint64_t hz;
@@ -62,7 +65,7 @@ std::expected<StartCommand, std::string> encodeStart(uint64_t rateHz, bool wide)
     const auto flags = static_cast<uint8_t>(clock.flag | (wide ? kFlagWide : 0));
     return StartCommand{flags, static_cast<uint8_t>((delay >> 8) & 0xff), static_cast<uint8_t>(delay & 0xff)};
   }
-  return std::unexpected(std::format("device clocks cannot make sample rate {} Hz", groupedNumber(rateHz)));
+  return std::unexpected(std::format("device clocks cannot make sample rate {} Hz", withThousands(rateHz)));
 }
 
 std::expected<FirmwareVersion, std::string> parseFirmwareVersion(std::span<const uint8_t> reply) {

@@ -56,7 +56,7 @@ struct UsbStrings {
 class Fx2Bus {
  public:
   virtual ~Fx2Bus() = default;
-  virtual std::expected<UsbStrings, BusError> readStrings(const Fx2UsbPlace& place) = 0;
+  virtual std::expected<UsbStrings, bitoscope::plugin::DeviceFailure> readStrings(const Fx2UsbPlace& place) = 0;
   virtual std::expected<void, BusError> uploadFirmware(const Fx2UsbPlace& place,
                                                        std::span<const uint8_t> firmware) = 0;
 };

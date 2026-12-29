@@ -65,8 +65,7 @@ std::expected<void, std::string> Fx2Analyzer::arm(const CapturePlan& plan) {
   stream_.drain = true;
   stream_.started = [this]() -> std::expected<void, std::string> {
     if (auto started = device_->start(plan_.start); !started) return started;
-    bitoscope_log(BITOSCOPE_LOG_INFO, "capture started: %llu Hz, %u-bit samples",
-                  static_cast<unsigned long long>(plan_.rateHz), plan_.strideBytes * 8);
+    plugin::log(plugin::LogLevel::info, "capture started: {} Hz, {}-bit samples", plan_.rateHz, plan_.strideBytes * 8);
     return {};
   };
   return {};
@@ -89,7 +88,7 @@ std::expected<void, std::string> Fx2Analyzer::capture(const plugin::Capture&, pl
     return {};
   }
   device_->streamSamples(sink, stream_);
-  bitoscope_log(BITOSCOPE_LOG_INFO, "capture stopped");
+  plugin::log(plugin::LogLevel::info, "capture stopped");
   return {};
 }
 

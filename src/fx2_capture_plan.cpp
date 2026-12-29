@@ -25,9 +25,11 @@
 #include <bit>
 #include <format>
 
-#include "number_text.h"
+#include "numbers_as_text.h"
 
 namespace fx2la {
+
+using bitoscope::display_text::withThousands;
 
 namespace {
 
@@ -47,14 +49,14 @@ std::expected<CapturePlan, std::string> planCapture(const Fx2Profile& profile, u
                                        channels, channelMask));
   }
   if (rateMilliHz % kMilliHzPerHz != 0) {
-    return std::unexpected(std::format("sample rate {} mHz is not whole Hz", groupedNumber(rateMilliHz)));
+    return std::unexpected(std::format("sample rate {} mHz is not whole Hz", withThousands(rateMilliHz)));
   }
   CapturePlan plan;
   plan.rateHz = rateMilliHz / kMilliHzPerHz;
   plan.wide = (channelMask & kHighChannelsMask) != 0;
   if (plan.wide && plan.rateHz > kMaxWideRateHz) {
     return std::unexpected(std::format("channels 8-15 are captured: sample rate cannot be above 12 MHz, is {} Hz",
-                                       groupedNumber(plan.rateHz)));
+                                       withThousands(plan.rateHz)));
   }
   auto start = encodeStart(plan.rateHz, plan.wide);
   if (!start) return std::unexpected(std::move(start.error()));

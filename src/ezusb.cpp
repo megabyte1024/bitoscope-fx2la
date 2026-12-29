@@ -27,9 +27,11 @@
 #include <string>
 #include <string_view>
 
-#include "number_text.h"
+#include "numbers_as_text.h"
 
 namespace fx2la {
+
+using bitoscope::display_text::withThousands;
 
 namespace {
 
@@ -44,8 +46,8 @@ std::expected<void, std::string> step(EzusbPort& port, std::string_view name, ui
 std::expected<void, std::string> uploadEzusbFirmware(EzusbPort& port, std::span<const uint8_t> firmware) {
   if (firmware.empty()) return std::unexpected("firmware image is empty");
   if (firmware.size() > kEzusbMaxFirmwareBytes) {
-    return std::unexpected(std::format("firmware image has {} bytes: EZ-USB takes at most {}", groupedNumber(firmware.size()),
-                                       groupedNumber(kEzusbMaxFirmwareBytes)));
+    return std::unexpected(std::format("firmware image has {} bytes: EZ-USB takes at most {}",
+                                       withThousands(firmware.size()), withThousands(kEzusbMaxFirmwareBytes)));
   }
   constexpr std::array<uint8_t, 1> kHold{1};
   constexpr std::array<uint8_t, 1> kRelease{0};

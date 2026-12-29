@@ -19,19 +19,20 @@ device through libusb itself; libsigrok is not needed.
 | CWAV USBee SX | `08a9:0009` | 8 | `fx2lafw-cwav-usbeesx.fw` |
 | CWAV USBee ZX | `08a9:0005` | 8 | `fx2lafw-cwav-usbeezx.fw` |
 | Saleae Logic and clones | `0925:3881` | 8 | `fx2lafw-saleae-logic.fw` |
-| Cypress FX2 without EEPROM | `04b4:8613` | 16 | `fx2lafw-cypress-fx2.fw` |
+| Cypress FX2 (board without EEPROM) | `04b4:8613` | 16 | `fx2lafw-cypress-fx2.fw` |
 | Braintechnology USB-LPS | `16d0:0498` | 16 | `fx2lafw-braintechnology-usb-lps.fw` |
 | sigrok FX2 LA (8ch) | `1d50:608c` | 8 | `fx2lafw-sigrok-fx2-8ch.fw` |
 | sigrok FX2 LA (16ch) | `1d50:608d` | 16 | `fx2lafw-sigrok-fx2-16ch.fw` |
-| usb-c-grok | `1d50:608f` | 8 | `fx2lafw-usb-c-grok.fw` (not in firmware release 0.1.7) |
+| sigrok usb-c-grok | `1d50:608f` | 8 | `fx2lafw-usb-c-grok.fw` (not in firmware release 0.1.7) |
 
 ## Prerequisites
 
 Linux and Windows; macOS is not supported yet.
 
-- CMake 3.30 or newer. KDE neon's own CMake is new enough; Ubuntu 24.04's own `cmake` package (3.28) is not,
-  there install a newer one, for example with `sudo snap install cmake --classic`
-- A C++23 compiler: GCC 13 or newer on Linux, MSVC from Visual Studio 2022 (or its Build Tools, with
+- CMake 3.30 or newer. KDE neon's own CMake is new enough; Ubuntu 24.04's own `cmake` package (3.28) is not:
+  there leave `cmake` out of the `apt` command below, or it is found first, and install a newer one, for example with
+  `sudo snap install cmake --classic`
+- A C++23 compiler: GCC 13 or newer on Linux, MSVC from Visual Studio 2022 or newer (or its Build Tools, with
   the "Desktop development with C++" workload) on Windows
 - Git, to fetch Cap'n Proto
 - libusb-1.0
@@ -44,8 +45,8 @@ Package names are Debian/Ubuntu ones:
 sudo apt install build-essential cmake git pkg-config libusb-1.0-0-dev
 ```
 
-The device's USB node must be readable for your user (udev rules, for example those of the
-`libsigrok-dev` and `sigrok-firmware-fx2lafw` packages).
+Your user needs access to the device. The udev rules of the package `libsigrok-dev` give it: install the package, then plug
+the device in again.
 
 ### Windows
 
@@ -97,14 +98,16 @@ cmake --install build --prefix /path/to/bitoscope_gui_folder
 
 On Windows add `--config Release`.
 
-Firmware is looked up in the folder named by `SIGROK_FIRMWARE_DIR`, then in `sigrok-firmware/` beside the
-driver, then, on Linux, in `$XDG_DATA_HOME/sigrok-firmware` or `~/.local/share/sigrok-firmware`, `/usr/local/share/sigrok-firmware` and
-`/usr/share/sigrok-firmware`.
+Firmware is looked up in the folder named by `SIGROK_FIRMWARE_DIR`, then in `sigrok-firmware/` beside the driver, then
+
+- on Linux in `$XDG_DATA_HOME/sigrok-firmware` (or `~/.local/share/sigrok-firmware`), `/usr/local/share/sigrok-firmware` and
+  `/usr/share/sigrok-firmware`;
+- on Windows in `C:\Program Files (x86)\sigrok\PulseView\share\sigrok-firmware`.
 
 ## Output
 
 - `build/drivers/`: the driver folder (`build\drivers\Release\` on Windows)
-  - `fx2la`: the driver executable (`fx2la.exe` on Windows)
+  - `fx2la`: the driver executable (`fx2la.exe` on Windows, with `libusb-1.0.dll` beside it)
   - `sigrok-firmware/`: the firmware, if fetched
 
 ## License

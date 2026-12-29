@@ -24,6 +24,7 @@
 
 #include <format>
 #include <string_view>
+#include <utility>
 
 #include "firmware_file.h"
 #include "fx2_protocol.h"
@@ -39,15 +40,15 @@ DeviceFailure failureOf(const BusError& error, std::string_view context) {
   DeviceProblem problem = DeviceProblem::other;
   if (error.problem == BusProblem::busy) problem = DeviceProblem::busy;
   if (error.problem == BusProblem::noPermission) problem = DeviceProblem::noPermission;
-  return {problem, context.empty() ? error.text : std::format("{}: {}", context, error.text)};
+  return {problem, std::format("{}: {}", context, error.text)};
 }
 
 }
 
 std::expected<AttachState, DeviceFailure> attachDevice(Fx2Bus& bus, const Fx2Profile& profile, const Fx2UsbPlace& place,
                                                        std::span<const std::filesystem::path> firmwareFolders) {
-  const auto strings = bus.readStrings(place);
-  if (!strings) return std::unexpected(failureOf(strings.error(), ""));
+  auto strings = bus.readStrings(place);
+  if (!strings) return std::unexpected(std::move(strings.error()));
   if (runsFx2lafwFirmware(strings->manufacturer, strings->product)) return AttachState::ready;
   const auto firmware = loadFirmware(profile.firmwareFile, firmwareFolders);
   if (!firmware) return std::unexpected(DeviceFailure{DeviceProblem::other, firmware.error()});

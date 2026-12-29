@@ -28,8 +28,6 @@
 #include <format>
 #include <utility>
 
-#include "busy_core_keeper.h"
-
 namespace fx2la {
 
 namespace {
@@ -45,7 +43,6 @@ class UsbFx2Device final : public Fx2Device {
   explicit UsbFx2Device(plugin::UsbDevice usb) : usb_(std::move(usb)) {}
 
   std::expected<void, DeviceError> resetInterface() override {
-    // WHY: Clearing halt did not stop captures after a fast one losing samples every 2048; set-interface did.
     const int code = libusb_set_interface_alt_setting(static_cast<libusb_device_handle*>(usb_.libusbHandle()),
                                                       kInterfaceNumber, 0);
     if (code == LIBUSB_ERROR_NO_DEVICE || code == LIBUSB_ERROR_NOT_FOUND) {
@@ -70,7 +67,7 @@ class UsbFx2Device final : public Fx2Device {
     stream.endpoint = kSampleEndpoint;
     stream.rawIo = true;
 #if defined(_WIN32)
-    const BusyCoreKeeper busyCoreKeeper;
+    stream.keepCoreAwake = true;
 #endif
     plugin::streamUsb(sink, stream);
   }
@@ -106,9 +103,8 @@ std::expected<std::unique_ptr<Fx2Device>, plugin::DeviceFailure> openFx2Device(c
   const auto revision = device->read(kCommandGetRevisionId, 1, "revision id");
   if (!revision) return std::unexpected(failure(revision.error()));
   if (revision->size() != 1) return std::unexpected(failure("revision id reply is empty"));
-  bitoscope_log(BITOSCOPE_LOG_INFO, "opened device: firmware %u.%u, chip %.*s", unsigned{version->major},
-                unsigned{version->minor}, static_cast<int>(chipName((*revision)[0]).size()),
-                chipName((*revision)[0]).data());
+  plugin::log(plugin::LogLevel::info, "opened device: firmware {}.{}, chip {}", version->major, version->minor,
+              chipName((*revision)[0]));
   return device;
 }
 

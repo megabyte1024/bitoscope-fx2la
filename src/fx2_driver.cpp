@@ -37,7 +37,7 @@ class Fx2Session final : public plugin::Session {
  public:
   Fx2Session(std::shared_ptr<Fx2Device> device, const Fx2Profile& profile, std::string name)
       : name_(std::move(name)), analyzer_(std::move(device), profile) {}
-  ~Fx2Session() override { bitoscope_log(BITOSCOPE_LOG_INFO, "closing %s", name_.c_str()); }
+  ~Fx2Session() override { plugin::log(plugin::LogLevel::info, "closing {}", name_); }
   Fx2Session(const Fx2Session&) = delete;
   Fx2Session& operator=(const Fx2Session&) = delete;
 
@@ -89,7 +89,7 @@ std::expected<std::unique_ptr<plugin::Session>, plugin::DeviceFailure> Fx2Driver
   auto device = openDevice_(found);
   if (!device) return std::unexpected(std::move(device.error()));
   const std::string name = std::format("{} {}", displayName(**profile), found.id);
-  bitoscope_log(BITOSCOPE_LOG_INFO, "connected to %s", name.c_str());
+  plugin::log(plugin::LogLevel::info, "connected to {}", name);
   return std::make_unique<Fx2Session>(std::shared_ptr<Fx2Device>(std::move(*device)), **profile, name);
 }
 
